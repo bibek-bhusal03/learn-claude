@@ -1,54 +1,72 @@
-# learn
+# learn-claude
 
 [![video](assets/thumbnail.png)](https://www.youtube.com/watch?v=kzcI5F4tGiU)
 
-My AI learning system from this video: [How I Use AI to Learn Things](https://www.youtube.com/watch?v=kzcI5F4tGiU).
+A [Claude Code](https://claude.com/claude-code) port of Amos Blomqvist's AI learning system, from the video [How I Use AI to Learn Things](https://www.youtube.com/watch?v=kzcI5F4tGiU).
 
-This is a personal system I built for myself, shared as-is. Built as a pi configuration: the teaching philosophy encoded in a skill, a few small extensions, and agent definitions.
+This is a fork of [amosblomqvist/learn](https://github.com/amosblomqvist/learn), which was built for [pi](https://github.com/earendil-works/pi). The teaching method is unchanged; the tooling around it is rebuilt with Claude Code skills, subagents and hooks in `.claude/`. The original pi configuration is still here, untouched, if you'd rather use pi.
 
-## What's in it
+## How it teaches
 
-- `skills/teach/` — the philosophy and the process
-- `skills/visualize/` — adds a correct, minimal diagram to a lesson when an idea is clearer as a picture
-- `extensions/ask-user-question/` — the agent asks you questions through a UI popup
-- `extensions/quiz/` — graded questions with instant feedback (✓/✗, correct answer, explanation)
-- `extensions/md-log/` — link a markdown file to the session
-- `extensions/visual-tools/` — tools for visualization subagents
-- `agents/` — `researcher`, `svg-maker`, `mermaid-maker`: the subagents the system delegates to
+Ask it to teach you something and it runs three phases:
+
+1. **Probe** — quizzes you until it finds where your knowledge runs out, and asks what you actually want to learn.
+2. **Plan** — has a researcher subagent check the facts, then shows you a plan and a dependency map of the ideas. It waits for your go-ahead.
+3. **Teach** — builds the map one idea at a time: why you need it, how you could have discovered it yourself, how it connects to what you know, then a quiz to confirm it landed.
+
+The philosophy behind it is in [`.claude/skills/teach/SKILL.md`](.claude/skills/teach/SKILL.md).
 
 ## Install
 
-This repo **is** a `.pi` directory. From your learning project's root:
+Clone it as your learning folder and open Claude Code there:
 
 ```bash
-git clone https://github.com/amosblomqvist/learn .pi
+git clone https://github.com/bibek-bhusal03/learn-claude
+cd learn-claude
+claude
 ```
 
-Then open pi in that directory. (Or copy the pieces you want into your existing project config.)
+Or copy `.claude/` into an existing project.
+
+## Use
+
+- `/teach <topic>` — start a lesson, e.g. `/teach how TCP works`. Claude also uses the skill whenever you ask it to explain something.
+- `/md-log notes/<topic>.md` — mirror the lesson to a markdown file: your prompts, the lesson text, and every quiz with your answer. Open the folder as an [Obsidian](https://obsidian.md) vault to read it with math and diagrams rendered. `/md-log off` stops it.
+
+## What's in `.claude/`
+
+| Path | What it does |
+|---|---|
+| `skills/teach/` | The teaching philosophy and the probe → plan → teach process |
+| `skills/visualize/` | Adds a correct, minimal diagram to a lesson when an idea is clearer as a picture |
+| `skills/md-log/` + `hooks/md-log.mjs` | Links a markdown file to the session; the hook appends to it, never rewrites it |
+| `agents/researcher.md` | Verifies facts on the web before they're taught |
+| `agents/mermaid-maker.md`, `agents/svg-maker.md` | Render a diagram, look at the image, iterate until it's correct, save it to `viz/` |
+| `scripts/render-viz.sh` | Renders Mermaid and SVG to PNG for the makers |
+| `settings.json` | Wires up the hook and lets the makers run the render script |
 
 ## Requirements
 
-- [pi](https://github.com/earendil-works/pi)
-- A subagent implementation, so the system can spawn the researcher and the visual makers. Recommended: [pi-interactive-subagents](https://github.com/amosblomqvist/pi-interactive-subagents) (tmux only). With it, everything works out of the box. Any other implementation works too, but expect to adapt the agent definitions, e.g. `agents/researcher.md` lists `safe_bash` in its tools, which is specific to that extension.
-- `ask-user-question` — use the copy bundled here. If your setup already has an `ask-user-question` extension, use **this** one in its place. Popups from different extensions serialize through a shared UI lock, which only works when it's the same implementation.
+- [Claude Code](https://claude.com/claude-code)
+- Node, for the md-log hook and `npx @mermaid-js/mermaid-cli`
+- Chrome or Chromium, for Mermaid diagrams
+- `rsvg-convert` or ImageMagick, for SVG diagrams
+- Optional: Obsidian, to read the lesson log rendered
 
-## Claude Code
-
-`.claude/` is a port of the same system for [Claude Code](https://claude.com/claude-code). Open Claude Code in this directory (or copy `.claude/` into your learning project) and ask it to teach you something, e.g. `/teach how TCP works`.
+## Differences from the pi version
 
 | pi | Claude Code |
 |---|---|
-| `skills/teach`, `skills/visualize` | `.claude/skills/teach`, `.claude/skills/visualize` |
-| `agents/*` | `.claude/agents/*` (researcher uses `WebSearch`/`WebFetch`; makers use `Bash`/`Read`/`Write`/`Edit`) |
-| `extensions/quiz` | `AskUserQuestion`, graded by the agent (rules in the teach skill) |
+| `extensions/quiz` — graded popup | `AskUserQuestion`; Claude fixes the answer before asking, then grades it (rules in the teach skill) |
 | `extensions/ask-user-question` | `AskUserQuestion` (built in) |
-| `extensions/md-log` | `/md-log <file>` skill + `.claude/hooks/md-log.mjs` hook; `/md-log off` to stop |
-| `extensions/visual-tools` | `.claude/scripts/render-viz.sh` |
+| `extensions/md-log` | `/md-log` skill + hook. Questions are logged live; lesson text lands when each reply finishes |
+| `extensions/visual-tools` | `scripts/render-viz.sh`, driven by the makers through `Bash` and `Read` |
+| `agents/*` | `.claude/agents/*`; the researcher uses `WebSearch`/`WebFetch` |
 
-Requirements: Node (for the hook and `npx @mermaid-js/mermaid-cli`), Chrome or Chromium for Mermaid, `rsvg-convert` or ImageMagick for SVG. Open the project folder as an Obsidian vault to read the lesson log with math and diagrams rendered.
+The researcher asks permission for each new website unless you allow `WebFetch` in your settings.
 
 ## Notes
 
-You can run the system without subagents. The main session does the teaching. You just lose the researcher (truth verification) and the generated visuals.
+The teaching skill was written for one learner. Edit it to fit how you learn best.
 
-The teaching skill is written for one learner (me). Edit the skill to fit how you learn best.
+All credit for the teaching system goes to [Amos Blomqvist](https://github.com/amosblomqvist); this fork only ports it to Claude Code.
